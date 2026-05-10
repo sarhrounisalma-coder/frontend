@@ -11,6 +11,7 @@ export default function Profil() {
   });
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
+  const [cvMsg, setCvMsg] = useState('');
 
   useEffect(() => {
     axiosClient.get('/profil')
@@ -61,6 +62,40 @@ export default function Profil() {
     }
   };
 
+  const handleCvUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    setSaving(true);
+    try {
+      const formData = new FormData();
+      formData.append('cv', file);
+      formData.append('_method', 'POST');
+      const res = await axiosClient.post('/profil', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setUser(res.data.user);
+      setCvMsg('CV importé avec succès !');
+      setTimeout(() => setCvMsg(''), 3000);
+    } catch {
+      setCvMsg('Erreur lors de l\'importation du CV.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteCv = async (type) => {
+    if (!window.confirm('Voulez-vous vraiment supprimer ce CV ?')) return;
+    try {
+      const res = await axiosClient.delete(`/delete-cv?type=${type}`);
+      setUser(res.data.user);
+      setCvMsg(res.data.message);
+      setTimeout(() => setCvMsg(''), 3000);
+    } catch {
+      setCvMsg('Erreur lors de la suppression.');
+    }
+  };
+
   const competencesList = form.competences
     ? form.competences.split(',').map(c => c.trim()).filter(Boolean)
     : [];
@@ -69,9 +104,11 @@ export default function Profil() {
 
   return (
     <div className="page">
-      <div style={{ marginBottom: '24px' }}>
-        <h1 className="page-title">Mon profil</h1>
-        <p className="page-sub">Complétez votre profil pour attirer les entreprises</p>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Mon profil</h1>
+          <p className="page-sub">Complétez votre profil pour attirer les entreprises</p>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '24px', alignItems: 'start' }}>
@@ -140,6 +177,74 @@ export default function Profil() {
               ))}
             </div>
           )}
+
+          {/* SECTION CV */}
+          <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid #eee', textAlign: 'left' }}>
+            <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px', color: '#333' }}>Documents</h4>
+            
+            {cvMsg && <div style={{ fontSize: '12px', color: '#1D9E75', marginBottom: '8px', fontWeight: 600 }}>{cvMsg}</div>}
+
+            {/* CV Plateforme (Généré) */}
+            <div style={{ marginBottom: '16px', padding: '12px', borderRadius: '10px', background: '#f8faf9', border: '1px solid #e0e6e3' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600 }}>CV Plateforme EMSI</span>
+                {user?.etudiant?.cv_json ? (
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button 
+                      onClick={() => window.location.href = '/cv-builder'}
+                      style={{ background: 'none', border: 'none', color: '#1D9E75', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline' }}>
+                      Modifier
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteCv('generated')}
+                      style={{ background: 'none', border: 'none', color: '#ff4d4f', fontSize: '12px', cursor: 'pointer' }}>
+                      Supprimer
+                    </button>
+                  </div>
+                ) : (
+                  <span style={{ fontSize: '11px', color: '#888' }}>Non généré</span>
+                )}
+              </div>
+              {!user?.etudiant?.cv_json && (
+                <button 
+                  onClick={() => window.location.href = '/cv-builder'}
+                  style={{ marginTop: '8px', width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px dashed #1D9E75', color: '#1D9E75', background: 'transparent', cursor: 'pointer' }}>
+                  + Générer mon CV
+                </button>
+              )}
+            </div>
+
+            {/* CV Personnel (Importé) */}
+            <div style={{ padding: '12px', borderRadius: '10px', background: '#f8faf9', border: '1px solid #e0e6e3' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600 }}>CV Personnel (PDF)</span>
+                {user?.etudiant?.cv_path ? (
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <a 
+                      href={`http://localhost:8000/storage/${user.etudiant.cv_path}`}
+                      target="_blank" rel="noreferrer"
+                      style={{ color: '#1D9E75', fontSize: '12px', textDecoration: 'underline' }}>
+                      Voir
+                    </a>
+                    <button 
+                      onClick={() => handleDeleteCv('uploaded')}
+                      style={{ background: 'none', border: 'none', color: '#ff4d4f', fontSize: '12px', cursor: 'pointer' }}>
+                      Supprimer
+                    </button>
+                  </div>
+                ) : (
+                  <span style={{ fontSize: '11px', color: '#888' }}>Aucun fichier</span>
+                )}
+              </div>
+              <label style={{ 
+                marginTop: '8px', display: 'block', padding: '6px', fontSize: '12px', textAlign: 'center',
+                borderRadius: '6px', border: '1px dashed #666', color: '#666', background: 'transparent', cursor: 'pointer' 
+              }}>
+                {user?.etudiant?.cv_path ? 'Remplacer le fichier' : '+ Importer mon propre CV'}
+                <input type="file" accept=".pdf" onChange={handleCvUpload} style={{ display: 'none' }} />
+              </label>
+            </div>
+          </div>
         </div>
 
         {/* Formulaire droite */}
